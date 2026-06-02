@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SoundRelay</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: #f5f4f0;
+    color: #1a1a1a;
+    font-family: 'IBM Plex Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .w { max-width: 380px; width: 100%; text-align: center; display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-size: 38px; font-weight: 700; letter-spacing: -1px; }
+  h1 em { color: #1a6b3c; font-style: normal; }
+  p { color: #777; font-size: 12px; line-height: 1.9; }
+  .links { display: flex; flex-direction: column; gap: 12px; }
+  a {
+    display: block;
+    padding: 17px 24px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-weight: 700;
+    letter-spacing: 2px;
+    font-size: 12px;
+    text-transform: uppercase;
+    border: 2px solid transparent;
+    transition: all .15s;
+  }
+  .c { background: #1a1a1a; color: #fff; }
+  .c:hover { background: #333; }
+  .s { background: #fff; color: #1a6b3c; border-color: #1a6b3c; }
+  .s:hover { background: #1a6b3c; color: #fff; }
+  .l { background: #fff; color: #1a4a8a; border-color: #1a4a8a; }
+  .l:hover { background: #1a4a8a; color: #fff; }
+  .foot { font-size: 11px; color: #aaa; }
+  .foot strong { color: #888; }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>Sound<em>Relay</em></h1>
+  <p>Open Controller on your laptop.<br>Open Speaker on your phone.<br>Both on the same network.</p>
+  <div class="links">
+    <a href="/controller.html" class="c">🎛 Controller — Laptop</a>
+    <a href="/speaker.html"    class="s">🔊 Speaker — Phone</a>
+    <a href="/local.html"      class="l">🎵 Local Player — This Machine</a>
+  </div>
+  <p class="foot">Or use <strong>ngrok http 3000</strong> to share over the internet.</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SoundRelay — Speaker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&display=swap');
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg:      #f5f4f0;
+    --surface: #ffffff;
+    --border:  #e0ddd6;
+    --ink:     #1a1a1a;
+    --muted:   #999890;
+    --muted2:  #bbb9b0;
+    --green:   #1a6b3c;
+    --red:     #c0392b;
+    --gold:    #8a6a00;
+    --mono:    'IBM Plex Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .logo {
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .logo em { color: var(--green); font-style: normal; }
+
+  h1 {
+    font-size: 26px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+  }
+  h1 em { color: var(--green); font-style: normal; }
+
+  .card {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+  }
+
+  .ring {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    border: 2px solid var(--border);
+    transition: all .3s;
+    background: var(--bg);
+  }
+  .ring.ready   { border-color: var(--green); background: rgba(26,107,60,.06); }
+  .ring.playing { border-color: var(--green); background: rgba(26,107,60,.06); animation: pulse 1.3s ease-in-out infinite; }
+  .ring.loading { border-color: var(--gold);  background: rgba(138,106,0,.06); animation: pulse-y 1s ease-in-out infinite; }
+  .ring.off     { border-color: var(--red);   background: rgba(192,57,43,.06); }
+
+  @keyframes pulse  { 0%,100%{box-shadow:0 0 0 0 rgba(26,107,60,.15);}  50%{box-shadow:0 0 0 10px rgba(26,107,60,0);} }
+  @keyframes pulse-y{ 0%,100%{box-shadow:0 0 0 0 rgba(138,106,0,.15);} 50%{box-shadow:0 0 0 10px rgba(138,106,0,0);} }
+
+  .status-tag {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+  .status-val {
+    font-size: 13px;
+    color: var(--green);
+    text-align: center;
+    font-weight: 700;
+  }
+  .status-val.err  { color: var(--red); }
+  .status-val.warn { color: var(--gold); }
+
+  .now-playing {
+    width: 100%;
+    background: rgba(26,107,60,.05);
+    border: 1px solid rgba(26,107,60,.2);
+    border-radius: 12px;
+    padding: 16px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .now-playing.on { display: flex; }
+  .np-lbl { font-size: 9px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+  .np-name { font-size: 14px; font-weight: 700; color: var(--green); word-break: break-all; }
+
+  .vol-row { display: flex; align-items: center; gap: 10px; }
+  .vol-track { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .vol-fill  { height: 100%; background: var(--green); border-radius: 2px; transition: width .3s; }
+  .vol-pct   { font-size: 11px; color: var(--muted); width: 32px; text-align: right; }
+
+  .unlock-btn {
+    width: 100%;
+    background: var(--ink);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .unlock-btn:hover { background: #333; }
+  .unlock-btn.hidden { display: none; }
+
+  .log {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    max-height: 100px;
+    overflow-y: auto;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.7;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  .log .ok { color: var(--green); }
+  .log .er { color: var(--red); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">Sound<em>Relay</em></div>
+  <h1>SPEAKER<br><em>MODE</em></h1>
+
+  <div class="card">
+    <div class="ring off" id="ring"><span id="ring-icon">📵</span></div>
+    <div class="status-tag">Status</div>
+    <div class="status-val err" id="status-val">Connecting...</div>
+  </div>
+
+  <div class="now-playing" id="now-playing">
+    <div class="np-lbl">Now Playing</div>
+    <div class="np-name" id="np-name">—</div>
+    <div class="vol-row">
+      <span style="font-size:12px;color:var(--muted)">🔈</span>
+      <div class="vol-track"><div class="vol-fill" id="vol-fill" style="width:80%"></div></div>
+      <div class="vol-pct" id="vol-pct">80%</div>
+    </div>
+  </div>
+
+  <button class="unlock-btn" id="unlock-btn" onclick="unlockAudio()">TAP TO ENABLE AUDIO</button>
+
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+  let unlocked       = false;
+  let pendingCmd     = null;
+  let htmlAudio      = null;
+  let audioCtx       = null;
+  let gainNode       = null;
+  let radioSource    = null;
+  let radioBuffer    = null;
+  let radioMsg       = null;
+  let radioLoopTimer = null;
+
+  const socket = io();
+
+  function unlockAudio() {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    gainNode = audioCtx.createGain();
+    gainNode.connect(audioCtx.destination);
+    unlocked = true;
+    document.getElementById('unlock-btn').classList.add('hidden');
+    addLog('Audio unlocked ✓', 'ok');
+    if (pendingCmd) {
+      const cmd = pendingCmd;
+      pendingCmd = null;
+      handleCommand(cmd);
+    } else {
+      setStatus('ready');
+    }
+  }
+
+  socket.on('connect', () => {
+    addLog('Connected', 'ok');
+    socket.emit('register', { role: 'speaker' });
+  });
+  socket.on('registered', () => {
+    addLog('Registered as speaker', 'ok');
+    setStatus('ready');
+  });
+  socket.on('disconnect', () => {
+    addLog('Disconnected', 'er');
+    setRing('off', '📵');
+    document.getElementById('status-val').className = 'status-val err';
+    document.getElementById('status-val').textContent = 'Disconnected...';
+  });
+  socket.on('command', msg => handleCommand(msg));
+
+  function handleCommand(msg) {
+    if (!unlocked) {
+      pendingCmd = msg;
+      document.getElementById('unlock-btn').textContent =
+        msg.type === 'radio_sync' ? '📻 TAP TO JOIN RADIO' : 'TAP TO ENABLE AUDIO';
+      if (msg.type === 'radio_sync') addLog('📻 Radio detected — tap to join', 'ok');
+      return;
+    }
+    if (msg.type === 'play') {
+      stopAll();
+      playHtml(msg);
+    } else if (msg.type === 'radio_sync') {
+      stopAll();
+      radioMsg = msg;
+      startRadio(msg);
+    } else if (msg.type === 'stop') {
+      pendingCmd = null;
+      document.getElementById('unlock-btn').textContent = 'TAP TO ENABLE AUDIO';
+      stopAll();
+      document.getElementById('now-playing').classList.remove('on');
+      setRing('ready', '🎧');
+      document.getElementById('status-val').textContent = 'Stopped';
+      addLog('■ Stopped', 'ok');
+    } else if (msg.type === 'volume') {
+      setVolDisplay(msg.volume);
+      if (gainNode)  gainNode.gain.setTargetAtTime(msg.volume, audioCtx.currentTime, 0.05);
+      if (htmlAudio) htmlAudio.volume = msg.volume;
+    }
+  }
+
+  function playHtml(msg) {
+    const url = (msg.tmp ? '/tmp-uploads/' : '/audio-files/') + encodeURIComponent(msg.file);
+    htmlAudio = new Audio(url);
+    htmlAudio.volume = msg.volume ?? 0.8;
+    htmlAudio.loop   = !!msg.loop;
+    htmlAudio.play().catch(e => addLog('Play error: ' + e.message, 'er'));
+    const name = msg.file.replace(/\.[^.]+$/, '');
+    document.getElementById('np-name').textContent = name + (msg.loop ? ' 🔁' : '') + (msg.tmp ? ' 📤' : '');
+    document.getElementById('now-playing').classList.add('on');
+    setVolDisplay(msg.volume ?? 0.8);
+    setRing('playing', '🔊');
+    document.getElementById('status-val').className = 'status-val';
+    document.getElementById('status-val').textContent = 'Playing...';
+    addLog('▶ ' + msg.file, 'ok');
+    htmlAudio.onended = () => {
+      setRing('ready', '🎧');
+      document.getElementById('status-val').textContent = 'Ready — awaiting commands';
+      document.getElementById('now-playing').classList.remove('on');
+    };
+  }
+
+  async function startRadio(msg) {
+    const clockOffset = Date.now() - msg.server_now;
+    setRing('loading', '⏳');
+    document.getElementById('status-val').className = 'status-val warn';
+    document.getElementById('status-val').textContent = 'Buffering…';
+    addLog('📻 Fetching audio…', 'ok');
+
+    const url = (msg.tmp ? '/tmp-uploads/' : '/audio-files/') + encodeURIComponent(msg.file);
+    let arrayBuffer;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      arrayBuffer = await res.arrayBuffer();
+    } catch (e) {
+      addLog('Fetch error: ' + e.message, 'er');
+      return;
+    }
+
+    let buffer;
+    try {
+      buffer = await audioCtx.decodeAudioData(arrayBuffer);
+    } catch (e) {
+      addLog('Decode error: ' + e.message, 'er');
+      return;
+    }
+
+    if (radioMsg !== msg) return;
+
+    radioBuffer = buffer;
+    socket.emit('radio_duration', { duration_ms: buffer.duration * 1000 });
+
+    const durationMs    = buffer.duration * 1000;
+    const serverElapsed = Date.now() - clockOffset - msg.start_time;
+    const offsetSec     = ((serverElapsed % durationMs) + durationMs) % durationMs / 1000;
+
+    gainNode.gain.value = msg.volume ?? 0.8;
+    playRadioFrom(buffer, offsetSec, msg, clockOffset);
+
+    const name = msg.file.replace(/\.[^.]+$/, '');
+    document.getElementById('np-name').textContent = '📻 ' + name + (msg.tmp ? ' 📤' : '');
+    document.getElementById('now-playing').classList.add('on');
+    setVolDisplay(msg.volume ?? 0.8);
+    setRing('playing', '📻');
+    document.getElementById('status-val').className = 'status-val';
+    document.getElementById('status-val').textContent = 'Radio — live';
+    addLog('📻 In sync at ' + offsetSec.toFixed(2) + 's / ' + buffer.duration.toFixed(1) + 's', 'ok');
+  }
+
+  function playRadioFrom(buffer, offsetSec, msg, clockOffset) {
+    if (radioSource) { try { radioSource.stop(); } catch(_){} radioSource = null; }
+    clearTimeout(radioLoopTimer);
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gainNode);
+    source.start(0, offsetSec);
+    radioSource = source;
+    const remainingSec = buffer.duration - offsetSec;
+    radioLoopTimer = setTimeout(() => {
+      if (radioMsg !== msg) return;
+      const durationMs    = buffer.duration * 1000;
+      const serverElapsed = Date.now() - clockOffset - msg.start_time;
+      const nextOffset    = ((serverElapsed % durationMs) + durationMs) % durationMs / 1000;
+      playRadioFrom(buffer, nextOffset, msg, clockOffset);
+    }, (remainingSec - 0.05) * 1000);
+  }
+
+  function stopAll() {
+    if (htmlAudio) { htmlAudio.pause(); htmlAudio = null; }
+    radioMsg = null;
+    clearTimeout(radioLoopTimer);
+    if (radioSource) { try { radioSource.stop(); } catch(_){} radioSource = null; }
+    radioBuffer = null;
+  }
+
+  function setStatus(s) {
+    if (s === 'ready') {
+      setRing('ready', '🎧');
+      document.getElementById('status-val').className = 'status-val';
+      document.getElementById('status-val').textContent = 'Ready — awaiting commands';
+    }
+  }
+
+  function setRing(cls, icon) {
+    document.getElementById('ring').className = 'ring ' + cls;
+    document.getElementById('ring-icon').textContent = icon;
+  }
+
+  function setVolDisplay(v) {
+    const pct = Math.round(v * 100);
+    document.getElementById('vol-fill').style.width = pct + '%';
+    document.getElementById('vol-pct').textContent = pct + '%';
+  }
+
+  function addLog(msg, cls = '') {
+    const el = document.getElementById('log');
+    const d  = document.createElement('div');
+    if (cls) d.className = cls;
+    d.textContent = '> ' + msg;
+    el.appendChild(d);
+    el.scrollTop = el.scrollHeight;
+    if (el.children.length > 20) el.removeChild(el.firstChild);
+  }
+</script>
+</body>
+</html>
